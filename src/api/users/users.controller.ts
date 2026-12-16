@@ -5,6 +5,10 @@ import { Trip } from "../trips/trips.model.js";
 import { Task } from "../tasks/tasks.model.js";
 import { Comment } from "../comments/comments.model.js";
 import { sendError, sendSuccess } from "../../utils/response.utils.js";
+import { AuthRequest } from "../auth/auth.types.js";
+import { pick } from "../../utils/pick.utils.js";
+
+const PROFILE_FIELDS = ["name", "surname", "username", "bio", "languages", "isPublic"] as const;
 
 export const getAllUsers = async (req: Request, res: Response) => {
     try {
@@ -53,16 +57,6 @@ export const getBlockedUsers = async (req: Request, res: Response) => {
     }
 };
 
-export const createUser = async (req: Request, res: Response) => {
-    try {
-        const newUser = await User.create(req.body);
-
-        return sendSuccess(res, newUser, "Usuario creado", 201);
-    } catch (error) {
-        return sendError(res, (error as Error).message, 500);
-    }
-};
-
 export const blockUser = async (req: Request, res: Response) => {
     try {
         const blockerId = (req as any).user?._id || (req as any).user?.id;
@@ -90,25 +84,27 @@ export const blockUser = async (req: Request, res: Response) => {
     }
 };
 
-export const editUser = async (req: Request, res: Response) => {
+export const editUser = async (req: AuthRequest, res: Response) => {
     try {
-        const { id } = req.params;
+        const authUser = req.user;
+        if (!authUser) return sendError(res, "No autorizado", 401);
 
-        const userData = {
-            ...req.body,
-        };
+        const isAdmin = authUser.role === "admin";
+        const targetId = isAdmin ? req.params.id : String(authUser.id);
 
-        if (req.file) {
-            userData.avatar = req.file.path;
+        const updates = pick(req.body ?? {}, PROFILE_FIELDS);
+
+        if (Object.keys(updates).length === 0) {
+            return sendError(res, "No hay campos válidos para actualizar", 400);
         }
 
-        const user = await User.findByIdAndUpdate(id, userData, {
-            new: true,
-        });
+        const user = await User.findByIdAndUpdate(
+            targetId,
+            { $set: updates },
+            { new: true, runValidators: true }
+        );
 
-        if (!user) {
-            return sendError(res, "Usuario no encontrado", 404);
-        }
+        if (!user) return sendError(res, "Usuario no encontrado", 404);
 
         return sendSuccess(res, user);
     } catch (error) {
@@ -192,14 +188,20 @@ export const deleteAvatar = async (req: Request, res: Response) => {
     }
 };
 
-export const deleteUser = async (req: Request, res: Response) => {
+export const deleteUser = async (req: AuthRequest, res: Response) => {
     try {
-        const { id } = req.params;
-        const user = await User.findByIdAndDelete(id);
+        const authUser = req.user;
+        if (!authUser) return sendError(res, "No autorizado", 401);
 
-        if (!user) {
-            return sendError(res, "Usuario no encontrado", 404);
+        const { id } = req.params;
+        const isAdmin = authUser.role === "admin";
+        const isOwner = String(authUser.id) === id;
+
+        if (!isAdmin && !isOwner) {
+            return sendError(res, "No tienes permisos para eliminar este usuario", 403);
         }
+
+        const user = await User.findByIdAndDelete(id);
 
         // Cascade
         const userTrips = await Trip.find({ owner: id }).select("_id");

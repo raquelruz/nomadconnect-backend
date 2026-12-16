@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { blockUser, createUser, deleteAvatar, deleteUser, editUser, getAllUsers, getBlockedUsers, getOneUser, unblockUser, updateAvatar } from "./users.controller.js";
+import { blockUser, deleteAvatar, deleteUser, editUser, getAllUsers, getBlockedUsers, getOneUser, unblockUser, updateAvatar } from "./users.controller.js";
 import { uploadAvatar } from "../../config/cloudinary.js";
 import { checkAuth } from "../auth/auth.middlewares.js";
 
@@ -10,8 +10,6 @@ userRoutes.get("/", getAllUsers);
 userRoutes.get("/blocked", checkAuth, getBlockedUsers);
 
 userRoutes.get("/:id", checkAuth, getOneUser);
-
-userRoutes.post("/", createUser);
 
 userRoutes.post("/:id/blocked", checkAuth, blockUser);
 
