@@ -102,7 +102,11 @@ export const getOneTrip = async (req: Request, res: Response) => {
                         options: {
                             sort: { time: 1 },
                         },
-                    },
+                        populate: {
+                            path: "createdBy",
+                            select: "username avatar"
+                        }
+                    }
                 },
             })
             .populate("tasks", "title isCompleted assignedTo")

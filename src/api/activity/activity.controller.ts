@@ -10,6 +10,7 @@ export const getActivitiesByDay = async (req: Request, res: Response) => {
 
         const activities = await Activity.find({ dayId })
             .populate("dayId", "title date")
+            .populate("createdBy", "username avatar")
             // .populate("members", "username avatar")
             .populate("comments", "author text")
             .sort({ time: 1 });
@@ -27,6 +28,7 @@ export const getActivityById = async (req: Request, res: Response) => {
         const activity = await Activity.findById(id)
             .populate("dayId", "title date")
             .populate("members", "username avatar")
+            .populate("createdBy", "username avatar")
             .populate("comments", "author text");
 
         if (!activity) {

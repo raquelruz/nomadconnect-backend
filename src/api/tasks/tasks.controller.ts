@@ -7,7 +7,10 @@ import { sendError, sendSuccess } from "../../utils/response.utils.js";
 export const getTasksByTrip = async (req: Request, res: Response) => {
     try {
         const { tripId } = req.params;
-        const tasks = await Task.find({ tripId }).populate("assignedTo", "username avatar").sort("order");
+        const tasks = await Task.find({ tripId })
+            .populate("assignedTo", "username avatar")
+            .populate("createdBy", "username avatar")
+            .sort("order");
 
         return sendSuccess(res, tasks);
     } catch (error) {
@@ -17,7 +20,18 @@ export const getTasksByTrip = async (req: Request, res: Response) => {
 
 export const createTask = async (req: Request, res: Response) => {
     try {
-        const newTask = await Task.create(req.body);
+        const userId = (req as any).user?._id || (req as any).user?.id;
+
+        if (!userId) {
+            return sendError(res, "No se ha podido identificar al usuario", 401);
+        }
+
+        const taskData = {
+            ...req.body,
+            createdBy: userId,
+        };
+
+        const newTask = await Task.create(taskData);
 
         return sendSuccess(res, newTask, "Tarea creada", 201);
     } catch (error) {
