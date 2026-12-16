@@ -4,22 +4,31 @@ import jwt from "jsonwebtoken";
 import { User } from "../users/users.model.js";
 import { sendError, sendSuccess } from "../../utils/response.utils.js";
 import { AuthRequest } from "./auth.types.js";
+import { pick } from "../../utils/pick.utils.js";
 
+const REGISTER_FIELDS = ["email", "password", "username", "name", "surname"] as const;
 const SALT_NUMBER = 10;
 
 export const register = async (req: Request, res: Response) => {
     try {
-        const { email, password } = req.body;
+        const { email, password, username, name, surname } = pick(req.body ?? {}, REGISTER_FIELDS);
 
-        if (!email || !password) {
-            return sendError(res, "Correo electrónico y contraseña son obligatorios", 400);
+        if (typeof email !== "string" || typeof password !== "string" || typeof username !== "string") {
+            return sendError(res, "Email, usuario y contraseña son obligatorios", 400);
+        }
+
+        if (password.length < 8) {
+            return sendError(res, "La contraseña debe tener al menos 8 caracteres", 400);
         }
 
         // Encriptamos la contraseña antes de guardarla
         const hashedPassword = await bcrypt.hash(password, SALT_NUMBER);
 
         const newUser = await User.create({
-            ...req.body,
+            email,
+            username,
+            name,
+            surname,
             password: hashedPassword,
         });
 
@@ -140,7 +149,7 @@ export const changePassword = async (req: AuthRequest, res: Response) => {
         if (!isCurrentValid) {
             return sendError(res, "La contraseña actual no es correcta", 400);
         }
-        
+
         user.password = await bcrypt.hash(newPassword, SALT_NUMBER);
         await user.save();
 
