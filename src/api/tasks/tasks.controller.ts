@@ -7,7 +7,10 @@ import { sendError, sendSuccess } from "../../utils/response.utils.js";
 export const getTasksByTrip = async (req: Request, res: Response) => {
     try {
         const { tripId } = req.params;
-        const tasks = await Task.find({ tripId }).populate("assignedTo", "username avatar").sort("order");
+        const tasks = await Task.find({ tripId })
+            .populate("assignedTo", "username avatar")
+            .populate("createdBy", "username avatar")
+            .sort("order");
 
         return sendSuccess(res, tasks);
     } catch (error) {
